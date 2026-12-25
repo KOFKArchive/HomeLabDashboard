@@ -4,7 +4,7 @@ import { SortHeader } from "../components/SortHeader";
 import { StateBadge } from "../components/StateBadge";
 import { state } from "../state";
 import type { View, ViewContext } from "../views";
-import type { Column, ContainerInfo, ProjectGroup } from "../types";
+import type { Column, ContainerInfo } from "../types";
 import { parseAgeSeconds } from "../utils/age";
 import { sortRows } from "../utils/sort";
 
@@ -41,9 +41,13 @@ function renderRow(c: ContainerInfo): HTMLTableRowElement {
     return row;
 }
 
-function renderContainers(groups: ProjectGroup[], ctx: ViewContext): void {
+function renderContainers(ctx: ViewContext): void {
     ctx.content.textContent = "";
-    const containers = groups.flatMap((group) => group.containers);
+    if (state.containers === null) {
+        ctx.content.appendChild(el("div", "empty", "Loading containers..."));
+        return;
+    }
+    const containers = state.containers.flatMap((group) => group.containers);
     if (containers.length === 0) {
         ctx.content.appendChild(el("div", "empty", "No containers found."));
         return;

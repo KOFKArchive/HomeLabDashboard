@@ -180,3 +180,92 @@ th[aria-sort="descending"] {
     opacity: 0.7;
     margin-top: 24px;
 }
+
+/* Runner view */
+button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+button:disabled:hover {
+    background: var(--vscode-button-background);
+}
+
+.runner-card {
+    border: 1px solid var(--vscode-panel-border);
+    border-radius: 6px;
+    padding: 12px 14px;
+    max-width: 640px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.runner-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.runner-active {
+    background: #2e7d32;
+    color: #fff;
+}
+.runner-inactive,
+.runner-failed {
+    background: #616161;
+    color: #fff;
+}
+.runner-failed {
+    background: var(--vscode-errorForeground);
+}
+
+.warn {
+    color: var(--vscode-editorWarning-foreground);
+}
+
+.actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.runner-message {
+    margin: 12px 0;
+    padding: 8px 10px;
+    max-width: 640px;
+    border-left: 3px solid var(--vscode-testing-iconPassed);
+    white-space: pre-wrap;
+}
+.runner-message.error {
+    border-left-color: var(--vscode-errorForeground);
+    background: var(--vscode-inputValidation-errorBackground);
+}
+
+.logs {
+    margin-top: 18px;
+}
+
+.logs-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.logs-header h2 {
+    margin: 0;
+    font-size: 1.05em;
+    flex: 1;
+}
+
+.logs-text {
+    font-family: var(--vscode-editor-font-family);
+    font-size: 0.92em;
+    background: var(--vscode-textCodeBlock-background);
+    padding: 8px 10px;
+    max-height: 60vh;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+}

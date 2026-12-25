@@ -2,7 +2,7 @@
   "name": "homelab-dashboard",
   "displayName": "Homelab Dashboard",
   "description": "Shows the Docker containers running on the home server, grouped by compose project.",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "publisher": "local",
   "private": true,
   "license": "UNLICENSED",
@@ -40,7 +40,17 @@
         "command": "homelab.openDashboard",
         "title": "Homelab: Open Dashboard"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "Homelab Dashboard",
+      "properties": {
+        "homelab.runner.unitName": {
+          "type": "string",
+          "default": "",
+          "description": "systemd unit name of the GitHub Actions runner, e.g. actions.runner.<owner>.<name>.service. Leave empty to detect it automatically."
+        }
+      }
+    }
   },
   "scripts": {
     "compile": "tsc -p ./ && npm run typecheck:webview && npm run build:webview",
@@ -48,7 +58,7 @@
     "typecheck:webview": "tsc -p tsconfig.webview.json",
     "build:webview": "esbuild webview/main.ts --bundle --format=iife --target=es2020 --outfile=media/dashboard.js",
     "watch:webview": "npm run build:webview -- --watch",
-    "test": "tsc -p ./ && node --test out/test/docker.test.js",
+    "test": "tsc -p ./ && node --test out/test/docker.test.js out/test/runner.test.js",
     "package": "npm run compile && vsce package --no-dependencies"
   },
   "devDependencies": {

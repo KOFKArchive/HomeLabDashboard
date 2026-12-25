@@ -1,6 +1,15 @@
 import * as fs from "fs";
 import * as vscode from "vscode";
 import { listContainers, ProjectGroup } from "./docker";
+import {
+    findRunnerUnit,
+    getRunnerLogs,
+    getRunnerStatus,
+    isRunnerBusy,
+    RUNNER_ACTIONS,
+    runRunnerAction,
+} from "./runner";
+import type { RunnerAction, RunnerStatus, WebviewMessage } from "./protocol";
 
 const REFRESH_MS = 5_000;
 
@@ -28,7 +37,7 @@ export function openDashboard(extensionUri: vscode.Uri): void {
     currentPanel = panel;
     panel.webview.html = buildHtml(panel.webview, extensionUri);
 
-    const stop = attachRefresh(panel.webview);
+    const stop = attachDashboard(panel.webview);
     panel.onDidDispose(() => {
         stop();
         currentPanel = undefined;
@@ -53,7 +62,9 @@ export class ContainersViewProvider implements vscode.WebviewViewProvider {
                 return;
             }
             openDashboard(this.extensionUri);
-            void vscode.commands.executeCommand("workbench.action.closeSidebar");
+            void vscode.commands.executeCommand(
+                "workbench.action.closeSidebar",
+            );
         };
 
         view.onDidChangeVisibility(openAndCloseSidebar);
@@ -61,38 +72,79 @@ export class ContainersViewProvider implements vscode.WebviewViewProvider {
     }
 }
 
+function runnerSetting(): string {
+    return vscode.workspace
+        .getConfiguration("homelab.runner")
+        .get<string>("unitName", "")
+        .trim();
+}
+
+function errorText(err: unknown): string {
+    return err instanceof Error ? err.message : String(err);
+}
+
 /**
- * Sends container data to the webview now and every REFRESH_MS,
- * and refreshes when the webview asks. Returns a function that stops it.
+ * Sends container and runner data to the webview now and every REFRESH_MS,
+ * and handles requests from the webview. Returns a function that stops it.
  */
-function attachRefresh(webview: vscode.Webview): () => void {
+function attachDashboard(webview: vscode.Webview): () => void {
     let inFlight = false;
+
     const refresh = async (): Promise<void> => {
-        // Skip this tick if the previous Docker call is still running.
+        // Skip this tick if the previous check is still running.
         if (inFlight) {
             return;
         }
         inFlight = true;
         try {
-            const groups: ProjectGroup[] = await listContainers();
-            void webview.postMessage({
-                type: "data",
-                groups,
-                fetchedAt: new Date().toISOString(),
-            });
-        } catch (err) {
-            void webview.postMessage({
-                type: "error",
-                message: err instanceof Error ? err.message : String(err),
-            });
+            const [containers, runner] = await Promise.allSettled([
+                listContainers(),
+                getRunnerStatus(runnerSetting()),
+            ]);
+
+            if (containers.status === "fulfilled") {
+                const groups: ProjectGroup[] = containers.value;
+                void webview.postMessage({
+                    type: "containers",
+                    groups,
+                    fetchedAt: new Date().toISOString(),
+                });
+            } else {
+                void webview.postMessage({
+                    type: "containersError",
+                    message: errorText(containers.reason),
+                });
+            }
+
+            const status: RunnerStatus =
+                runner.status === "fulfilled"
+                    ? runner.value
+                    : {
+                          found: false,
+                          unit: null,
+                          activeState: "unknown",
+                          subState: "",
+                          since: "",
+                          busy: false,
+                          error: errorText(runner.reason),
+                      };
+            void webview.postMessage({ type: "runner", status });
         } finally {
             inFlight = false;
         }
     };
 
-    const messageSub = webview.onDidReceiveMessage((msg: unknown) => {
-        if (isMessage(msg) && msg.type === "refresh") {
-            void refresh();
+    const messageSub = webview.onDidReceiveMessage((msg: WebviewMessage) => {
+        switch (msg.type) {
+            case "refresh":
+                void refresh();
+                break;
+            case "runnerAction":
+                void handleRunnerAction(webview, msg.action, refresh);
+                break;
+            case "runnerLogs":
+                void handleRunnerLogs(webview);
+                break;
         }
     });
 
@@ -105,12 +157,71 @@ function attachRefresh(webview: vscode.Webview): () => void {
     };
 }
 
-function isMessage(value: unknown): value is { type: string } {
-    return (
-        typeof value === "object" &&
-        value !== null &&
-        typeof (value as { type?: unknown }).type === "string"
-    );
+function postRunnerMessage(
+    webview: vscode.Webview,
+    text: string,
+    isError: boolean,
+): void {
+    void webview.postMessage({ type: "runnerMessage", text, isError });
+}
+
+async function handleRunnerAction(
+    webview: vscode.Webview,
+    action: RunnerAction,
+    refresh: () => Promise<void>,
+): Promise<void> {
+    // Only accept the actions we know about, whatever the webview sent.
+    if (!RUNNER_ACTIONS.includes(action)) {
+        return;
+    }
+
+    try {
+        const unit = await findRunnerUnit(runnerSetting());
+        if (!unit) {
+            postRunnerMessage(webview, "No runner service found.", true);
+            return;
+        }
+
+        if (action !== "start") {
+            const busy = await isRunnerBusy();
+            const label = action === "stop" ? "Stop" : "Restart";
+            const warning = busy
+                ? "\n\nA job is running on this runner. It will be cancelled."
+                : "";
+            const choice = await vscode.window.showWarningMessage(
+                `${label} ${unit}?${warning}`,
+                { modal: true },
+                label,
+            );
+            if (choice !== label) {
+                return;
+            }
+        }
+
+        await runRunnerAction(unit, action);
+        postRunnerMessage(webview, `${action} succeeded.`, false);
+    } catch (err) {
+        postRunnerMessage(webview, `${action} failed: ${errorText(err)}`, true);
+    }
+    await refresh();
+}
+
+async function handleRunnerLogs(webview: vscode.Webview): Promise<void> {
+    try {
+        const unit = await findRunnerUnit(runnerSetting());
+        if (!unit) {
+            postRunnerMessage(webview, "No runner service found.", true);
+            return;
+        }
+        const text = await getRunnerLogs(unit);
+        void webview.postMessage({ type: "runnerLogs", text });
+    } catch (err) {
+        postRunnerMessage(
+            webview,
+            `Could not read logs: ${errorText(err)}`,
+            true,
+        );
+    }
 }
 
 /**

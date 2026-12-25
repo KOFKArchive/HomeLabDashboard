@@ -1,4 +1,12 @@
-// Shapes of the data the extension sends to the webview.
+// Shapes of the data passed between the extension and the webview.
+
+import type { RunnerStatus } from "../src/protocol";
+
+export type {
+    RunnerAction,
+    RunnerStatus,
+    WebviewMessage,
+} from "../src/protocol";
 
 export type Health = "healthy" | "unhealthy" | "starting" | "none";
 
@@ -21,8 +29,11 @@ export interface ProjectGroup {
 
 /** Messages sent from the extension to the webview. */
 export type HostMessage =
-    | { type: "data"; groups: ProjectGroup[]; fetchedAt: string }
-    | { type: "error"; message: string };
+    | { type: "containers"; groups: ProjectGroup[]; fetchedAt: string }
+    | { type: "containersError"; message: string }
+    | { type: "runner"; status: RunnerStatus }
+    | { type: "runnerLogs"; text: string }
+    | { type: "runnerMessage"; text: string; isError: boolean };
 
 export type SortDirection = 1 | -1;
 
