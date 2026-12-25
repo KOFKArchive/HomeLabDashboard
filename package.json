@@ -1,11 +1,15 @@
 {
   "name": "homelab-dashboard",
   "displayName": "Homelab Dashboard",
-  "description": "Shows the Docker containers running on the home server, grouped by compose project.",
-  "version": "0.1.5",
-  "publisher": "local",
-  "private": true,
-  "license": "UNLICENSED",
+  "description": "Extension to better monitor and manage your home server setup.",
+  "version": "0.1.6",
+  "publisher": "KOFK",
+  "icon": "media/icon.png",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KOFKArchive/HomeLabDashboard.git"
+  },
   "engines": {
     "vscode": "^1.85.0"
   },

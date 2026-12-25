@@ -35,6 +35,7 @@ export function openDashboard(extensionUri: vscode.Uri): void {
         },
     );
     currentPanel = panel;
+    panel.iconPath = vscode.Uri.joinPath(extensionUri, "media", "icon.png");
     panel.webview.html = buildHtml(panel.webview, extensionUri);
 
     const stop = attachDashboard(panel.webview);
