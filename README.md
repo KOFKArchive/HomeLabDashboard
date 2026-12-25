@@ -4,6 +4,15 @@ A VS Code extension that shows the Docker containers on a home server, grouped b
 
 The extension runs on the server itself (`extensionKind: workspace`), so it talks to the local Docker daemon and systemd directly. It doesn't use SSH and doesn't open any ports.
 
+## Install from the Marketplace
+
+Extension ID: `KOFK.homelab-dashboard`
+
+- Search for **Homelab Dashboard** in the VS Code Extensions view, or open the [Marketplace listing](https://marketplace.visualstudio.com/items?itemName=KOFK.homelab-dashboard).
+- Or run `code --install-extension KOFK.homelab-dashboard`.
+
+Install it on the server you want to monitor. Over Remote-SSH it runs on that server, so it reads that server's Docker and systemd.
+
 ## Features
 
 - **Containers:** one sortable table of every container, with project, image, state, health, uptime and ports.
