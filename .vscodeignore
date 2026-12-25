@@ -1,0 +1,6 @@
+**
+!out/**/*.js
+!media/**
+!package.json
+!README.md
+!LICENSE*

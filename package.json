@@ -2,7 +2,7 @@
   "name": "homelab-dashboard",
   "displayName": "Homelab Dashboard",
   "description": "Shows the Docker containers running on the home server, grouped by compose project.",
-  "version": "0.1.0",
+  "version": "0.1.3",
   "publisher": "local",
   "private": true,
   "license": "UNLICENSED",
@@ -17,6 +17,24 @@
     "workspace"
   ],
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "homelab",
+          "title": "Homelab",
+          "icon": "media/homelab.svg"
+        }
+      ]
+    },
+    "views": {
+      "homelab": [
+        {
+          "type": "webview",
+          "id": "homelab.containers",
+          "name": "Containers"
+        }
+      ]
+    },
     "commands": [
       {
         "command": "homelab.openDashboard",
@@ -27,11 +45,13 @@
   "scripts": {
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "test": "tsc -p ./ && node --test out/test/docker.test.js"
+    "test": "tsc -p ./ && node --test out/test/docker.test.js",
+    "package": "npm run compile && vsce package --no-dependencies"
   },
   "devDependencies": {
     "@types/node": "^20.11.0",
     "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.9.2",
     "typescript": "^5.4.0"
   }
 }

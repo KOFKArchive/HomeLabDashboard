@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta
+            http-equiv="Content-Security-Policy"
+            content="default-src 'none'; style-src {{cspSource}}; script-src {{cspSource}};"
+        />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Homelab Dashboard</title>
+        <link rel="stylesheet" href="{{styleUri}}" />
+    </head>
+    <body>
+        <div class="layout">
+            <nav class="sidenav">
+                <button class="nav-item active" data-view="containers">
+                    Containers
+                </button>
+            </nav>
+            <main>
+                <header>
+                    <h1 id="view-title">Containers</h1>
+                    <span id="updated"></span>
+                    <button id="refresh">Refresh</button>
+                </header>
+                <div id="error"></div>
+                <div id="content"></div>
+            </main>
+        </div>
+        <script src="{{scriptUri}}"></script>
+    </body>
+</html>
