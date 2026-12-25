@@ -2,7 +2,7 @@ import { runCommand } from "./shell";
 import type { RunnerAction, RunnerStatus } from "./protocol";
 
 // Matches units created by the GitHub runner's own installer, e.g.
-// actions.runner.KOFKArchive.kofkhomeserver.service
+// actions.runner.<owner>.<machine>.service (for example actions.runner.my-org.my-server.service)
 const UNIT_PATTERN = /^actions\.runner\..+\.service$/;
 const ACTION_TIMEOUT_MS = 120_000;
 

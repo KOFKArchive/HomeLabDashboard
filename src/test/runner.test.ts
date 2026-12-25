@@ -4,7 +4,7 @@ import { isRunnerUnit, parseListUnits, parseShowOutput } from "../runner";
 
 test("recognises GitHub runner unit names only", () => {
     assert.equal(
-        isRunnerUnit("actions.runner.KOFKArchive.kofkhomeserver.service"),
+        isRunnerUnit("actions.runner.example-org.example-host.service"),
         true,
     );
     assert.equal(isRunnerUnit("docker.service"), false);
@@ -35,11 +35,11 @@ test("ActiveEnterTimestamp can be empty when the unit never started", () => {
 
 test("finds runner units in list-units output and ignores others", () => {
     const output = [
-        "actions.runner.KOFKArchive.kofkhomeserver.service loaded inactive dead GitHub Actions Runner (KOFKArchive.kofkhomeserver)",
+        "actions.runner.example-org.example-host.service loaded inactive dead GitHub Actions Runner (example-org.example-host)",
         "docker.service loaded active running Docker",
         "",
     ].join("\n");
     assert.deepEqual(parseListUnits(output), [
-        "actions.runner.KOFKArchive.kofkhomeserver.service",
+        "actions.runner.example-org.example-host.service",
     ]);
 });

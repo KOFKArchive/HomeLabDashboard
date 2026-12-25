@@ -2,7 +2,7 @@
   "name": "homelab-dashboard",
   "displayName": "Homelab Dashboard",
   "description": "Shows the Docker containers running on the home server, grouped by compose project.",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "publisher": "local",
   "private": true,
   "license": "UNLICENSED",
