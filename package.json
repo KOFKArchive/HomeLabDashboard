@@ -43,15 +43,20 @@
     ]
   },
   "scripts": {
-    "compile": "tsc -p ./",
+    "compile": "tsc -p ./ && npm run typecheck:webview && npm run build:webview",
     "watch": "tsc -watch -p ./",
+    "typecheck:webview": "tsc -p tsconfig.webview.json",
+    "build:webview": "esbuild webview/main.ts --bundle --format=iife --target=es2020 --outfile=media/dashboard.js",
+    "watch:webview": "npm run build:webview -- --watch",
     "test": "tsc -p ./ && node --test out/test/docker.test.js",
     "package": "npm run compile && vsce package --no-dependencies"
   },
   "devDependencies": {
     "@types/node": "^20.11.0",
     "@types/vscode": "^1.85.0",
+    "@types/vscode-webview": "^1.57.5",
     "@vscode/vsce": "^3.9.2",
+    "esbuild": "^0.28.2",
     "typescript": "^5.4.0"
   }
 }

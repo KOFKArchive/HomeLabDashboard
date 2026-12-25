@@ -4,3 +4,4 @@ out/
 .env
 *.env
 *.bak
+media/dashboard.js

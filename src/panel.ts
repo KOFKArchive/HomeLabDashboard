@@ -46,8 +46,18 @@ export class ContainersViewProvider implements vscode.WebviewViewProvider {
         view.webview.options = { enableScripts: false };
         view.webview.html = "<!DOCTYPE html><html><body></body></html>";
 
-        openDashboard(this.extensionUri);
-        void vscode.commands.executeCommand("workbench.action.closeSidebar");
+        // VS Code only calls resolveWebviewView once per sidebar view, so opening
+        // from here alone misses later clicks. Open whenever the view becomes visible.
+        const openAndCloseSidebar = (): void => {
+            if (!view.visible) {
+                return;
+            }
+            openDashboard(this.extensionUri);
+            void vscode.commands.executeCommand("workbench.action.closeSidebar");
+        };
+
+        view.onDidChangeVisibility(openAndCloseSidebar);
+        openAndCloseSidebar();
     }
 }
 

@@ -1,26 +1,132 @@
-// Runs inside the webview. Receives container data from the extension
-// and renders it. It never talks to Docker itself.
-(function () {
-    const vscode = acquireVsCodeApi();
-    const content = document.getElementById("content");
-    const errorBox = document.getElementById("error");
-    const updated = document.getElementById("updated");
-    const viewTitle = document.getElementById("view-title");
+"use strict";
+(() => {
+    // webview/components/dom.ts
+    function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) {
+            node.className = className;
+        }
+        if (text !== void 0) {
+            node.textContent = text;
+        }
+        return node;
+    }
+    function byId(id) {
+        const node = document.getElementById(id);
+        if (!node) {
+            throw new Error(`Missing element #${id} in dashboard.html`);
+        }
+        return node;
+    }
 
-    // Last data received, so switching sections redraws without waiting.
-    let lastGroups = null;
-    let currentView = "containers";
-
-    // One entry per navigation button. Add new sections here.
-    const views = {
-        containers: {
-            title: "Containers",
-            render: renderContainers,
-        },
+    // webview/state.ts
+    var state = {
+        lastGroups: null,
+        currentView: "containers",
+        sort: { key: "name", direction: 1 },
     };
 
-    // Table columns. `value` returns what the column sorts by.
-    const columns = [
+    // webview/components/HealthCell.ts
+    function HealthCell(container) {
+        if (container.health === "none") {
+            return el("span", "", container.status);
+        }
+        return el(
+            "span",
+            `health-${container.health}`,
+            `${container.health} (${container.status})`,
+        );
+    }
+
+    // webview/components/SortHeader.ts
+    function SortHeader(columns2, sort, onSort) {
+        const row = el("tr");
+        for (const col of columns2) {
+            const th = el("th");
+            const isSorted = sort.key === col.key;
+            th.setAttribute(
+                "aria-sort",
+                isSorted
+                    ? sort.direction === 1
+                        ? "ascending"
+                        : "descending"
+                    : "none",
+            );
+            const button = el("button", "sort-btn", col.label);
+            button.type = "button";
+            if (isSorted) {
+                button.appendChild(
+                    el(
+                        "span",
+                        "sort-arrow",
+                        sort.direction === 1 ? "\u25B2" : "\u25BC",
+                    ),
+                );
+            }
+            button.addEventListener("click", () => onSort(col.key));
+            th.appendChild(button);
+            row.appendChild(th);
+        }
+        return row;
+    }
+
+    // webview/components/StateBadge.ts
+    function StateBadge(state2) {
+        const label = state2 || "unknown";
+        return el("span", `badge state-${label}`, label);
+    }
+
+    // webview/utils/age.ts
+    var UNIT_SECONDS = {
+        second: 1,
+        minute: 60,
+        hour: 3600,
+        day: 86400,
+        week: 604800,
+        month: 2592e3,
+        year: 31536e3,
+    };
+    function parseAgeSeconds(text) {
+        const t = (text ?? "").toLowerCase();
+        if (t.includes("less than a second")) {
+            return 0;
+        }
+        const counted = t.match(
+            /(\d+)\s+(second|minute|hour|day|week|month|year)s?/,
+        );
+        if (counted) {
+            return Number(counted[1]) * UNIT_SECONDS[counted[2]];
+        }
+        const single = t.match(
+            /(?:about\s+)?an?\s+(second|minute|hour|day|week|month|year)/,
+        );
+        if (single) {
+            return UNIT_SECONDS[single[1]];
+        }
+        return Number.MAX_SAFE_INTEGER;
+    }
+
+    // webview/utils/sort.ts
+    function compareValues(a, b) {
+        if (typeof a === "number" && typeof b === "number") {
+            return a - b;
+        }
+        return String(a).localeCompare(String(b), void 0, { numeric: true });
+    }
+    function sortRows(rows, columns2, sort) {
+        const column =
+            columns2.find((col) => col.key === sort.key) ?? columns2[0];
+        return rows
+            .slice()
+            .sort(
+                (a, b) =>
+                    sort.direction *
+                    compareValues(column.value(a), column.value(b)),
+            );
+    }
+
+    // webview/views/Containers.ts
+    var columns = [
         { key: "name", label: "Name", value: (c) => c.name },
         {
             key: "project",
@@ -37,203 +143,99 @@
         },
         { key: "ports", label: "Ports", value: (c) => c.ports },
     ];
-
-    // Survives refreshes, so the table stays sorted the way the user chose.
-    let sort = { key: "name", direction: 1 };
-
-    document.getElementById("refresh").addEventListener("click", function () {
-        vscode.postMessage({ type: "refresh" });
-    });
-
-    document.querySelectorAll(".nav-item").forEach(function (button) {
-        button.addEventListener("click", function () {
-            showView(button.dataset.view);
-        });
-    });
-
-    function showView(name) {
-        if (!views[name]) {
-            return;
-        }
-        currentView = name;
-        document.querySelectorAll(".nav-item").forEach(function (button) {
-            button.classList.toggle("active", button.dataset.view === name);
-        });
-        viewTitle.textContent = views[name].title;
-        redraw();
+    function renderRow(c) {
+        const row = el("tr");
+        row.appendChild(el("td", "mono", c.name));
+        row.appendChild(el("td", "mono", c.project ?? "standalone"));
+        row.appendChild(el("td", "mono", c.image));
+        const stateTd = el("td");
+        stateTd.appendChild(StateBadge(c.state));
+        row.appendChild(stateTd);
+        const healthTd = el("td");
+        healthTd.appendChild(HealthCell(c));
+        row.appendChild(healthTd);
+        row.appendChild(el("td", "", c.uptime));
+        row.appendChild(el("td", "mono", c.ports));
+        return row;
     }
-
-    function redraw() {
-        if (lastGroups === null) {
-            return;
-        }
-        views[currentView].render(lastGroups);
-    }
-
-    // Builds elements with textContent so container data is never parsed as HTML.
-    function el(tag, className, text) {
-        const node = document.createElement(tag);
-        if (className) {
-            node.className = className;
-        }
-        if (text !== undefined) {
-            node.textContent = text;
-        }
-        return node;
-    }
-
-    function stateBadge(state) {
-        return el(
-            "span",
-            "badge state-" + (state || "unknown"),
-            state || "unknown",
-        );
-    }
-
-    function healthCell(c) {
-        if (c.health === "none") {
-            return el("span", "", c.status);
-        }
-        return el(
-            "span",
-            "health-" + c.health,
-            c.health + " (" + c.status + ")",
-        );
-    }
-
-    // Converts Docker's "3 hours ago" style text to seconds so it can be sorted.
-    // Unknown text sorts last.
-    const UNIT_SECONDS = {
-        second: 1,
-        minute: 60,
-        hour: 3600,
-        day: 86400,
-        week: 604800,
-        month: 2592000,
-        year: 31536000,
-    };
-    function parseAgeSeconds(text) {
-        const t = (text || "").toLowerCase();
-        if (t.includes("less than a second")) {
-            return 0;
-        }
-        const counted = t.match(
-            /(\d+)\s+(second|minute|hour|day|week|month|year)s?/,
-        );
-        if (counted) {
-            return Number(counted[1]) * UNIT_SECONDS[counted[2]];
-        }
-        // "About an hour ago", "a minute ago"
-        const single = t.match(
-            /(?:about\s+)?an?\s+(second|minute|hour|day|week|month|year)/,
-        );
-        if (single) {
-            return UNIT_SECONDS[single[1]];
-        }
-        return Number.MAX_SAFE_INTEGER;
-    }
-
-    function compareValues(a, b) {
-        if (typeof a === "number" && typeof b === "number") {
-            return a - b;
-        }
-        return String(a).localeCompare(String(b), undefined, { numeric: true });
-    }
-
-    function sortContainers(containers) {
-        const column =
-            columns.find((col) => col.key === sort.key) || columns[0];
-        return containers.slice().sort(function (a, b) {
-            return (
-                sort.direction * compareValues(column.value(a), column.value(b))
-            );
-        });
-    }
-
-    function onHeaderClick(key) {
-        if (sort.key === key) {
-            sort.direction = -sort.direction;
-        } else {
-            sort = { key: key, direction: 1 };
-        }
-        redraw();
-    }
-
-    function buildHeader() {
-        const head = el("tr");
-        for (const col of columns) {
-            const th = el("th");
-            const isSorted = sort.key === col.key;
-            th.setAttribute(
-                "aria-sort",
-                isSorted
-                    ? sort.direction === 1
-                        ? "ascending"
-                        : "descending"
-                    : "none",
-            );
-            const button = el("button", "sort-btn", col.label);
-            button.type = "button";
-            if (isSorted) {
-                button.appendChild(
-                    el("span", "sort-arrow", sort.direction === 1 ? "▲" : "▼"),
-                );
-            }
-            button.addEventListener("click", function () {
-                onHeaderClick(col.key);
-            });
-            th.appendChild(button);
-            head.appendChild(th);
-        }
-        return head;
-    }
-
-    // One table with every container. Compose projects are shown as a column.
-    function renderContainers(groups) {
-        content.textContent = "";
-        const containers = groups.flatMap(function (group) {
-            return group.containers;
-        });
+    function renderContainers(groups, ctx) {
+        ctx.content.textContent = "";
+        const containers = groups.flatMap((group) => group.containers);
         if (containers.length === 0) {
-            content.appendChild(el("div", "empty", "No containers found."));
+            ctx.content.appendChild(el("div", "empty", "No containers found."));
             return;
         }
-
         const wrap = el("div", "table-wrap");
         const table = el("table");
-        table.appendChild(buildHeader());
-
-        for (const c of sortContainers(containers)) {
-            const row = el("tr");
-            row.appendChild(el("td", "mono", c.name));
-            row.appendChild(
-                el("td", "mono", c.project === null ? "standalone" : c.project),
-            );
-            row.appendChild(el("td", "mono", c.image));
-            const stateTd = el("td");
-            stateTd.appendChild(stateBadge(c.state));
-            row.appendChild(stateTd);
-            const healthTd = el("td");
-            healthTd.appendChild(healthCell(c));
-            row.appendChild(healthTd);
-            row.appendChild(el("td", "", c.uptime));
-            row.appendChild(el("td", "mono", c.ports));
-            table.appendChild(row);
+        table.appendChild(
+            SortHeader(columns, state.sort, (key) => {
+                if (state.sort.key === key) {
+                    state.sort.direction = state.sort.direction === 1 ? -1 : 1;
+                } else {
+                    state.sort = { key, direction: 1 };
+                }
+                ctx.redraw();
+            }),
+        );
+        for (const c of sortRows(containers, columns, state.sort)) {
+            table.appendChild(renderRow(c));
         }
         wrap.appendChild(table);
-        content.appendChild(wrap);
+        ctx.content.appendChild(wrap);
     }
+    var ContainersView = {
+        title: "Containers",
+        render: renderContainers,
+    };
 
-    window.addEventListener("message", function (event) {
+    // webview/views.ts
+    var views = {
+        containers: ContainersView,
+    };
+
+    // webview/main.ts
+    var vscode = acquireVsCodeApi();
+    var content = byId("content");
+    var errorBox = byId("error");
+    var updated = byId("updated");
+    var viewTitle = byId("view-title");
+    var navButtons = Array.from(document.querySelectorAll(".nav-item"));
+    function redraw() {
+        if (state.lastGroups === null) {
+            return;
+        }
+        views[state.currentView].render(state.lastGroups, { content, redraw });
+    }
+    function showView(name) {
+        const view = views[name];
+        if (!view) {
+            return;
+        }
+        state.currentView = name;
+        for (const button of navButtons) {
+            button.classList.toggle("active", button.dataset.view === name);
+        }
+        viewTitle.textContent = view.title;
+        redraw();
+    }
+    byId("refresh").addEventListener("click", () => {
+        vscode.postMessage({ type: "refresh" });
+    });
+    for (const button of navButtons) {
+        button.addEventListener("click", () =>
+            showView(button.dataset.view ?? ""),
+        );
+    }
+    window.addEventListener("message", (event) => {
         const msg = event.data;
         if (msg.type === "data") {
             errorBox.style.display = "none";
             errorBox.textContent = "";
-            lastGroups = msg.groups;
+            state.lastGroups = msg.groups;
             redraw();
             updated.textContent =
                 "Updated " + new Date(msg.fetchedAt).toLocaleTimeString();
-        } else if (msg.type === "error") {
+        } else {
             errorBox.textContent = "Could not read containers:\n" + msg.message;
             errorBox.style.display = "block";
         }
