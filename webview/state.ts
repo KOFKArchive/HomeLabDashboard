@@ -5,6 +5,8 @@ export interface AppState {
     containers: ProjectGroup[] | null;
     runner: RunnerStatus | null;
     runnerLogs: string;
+    /** Survives redraws, so the log order stays the way the user chose. */
+    logsNewestFirst: boolean;
     /** Result of the last runner action or log request. */
     runnerMessage: { text: string; isError: boolean } | null;
     currentView: string;
@@ -16,6 +18,7 @@ export const state: AppState = {
     containers: null,
     runner: null,
     runnerLogs: "",
+    logsNewestFirst: false,
     runnerMessage: null,
     currentView: "containers",
     sort: { key: "name", direction: 1 },
