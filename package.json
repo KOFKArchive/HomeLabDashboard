@@ -3,7 +3,7 @@
   "displayName": "Homelab Dashboard",
   "description": "Extension to better monitor and manage your home server setup.",
   "version": "0.1.7",
-  "publisher": "local",
+  "publisher": "KOFK",
   "icon": "media/icon.png",
   "license": "MIT",
   "repository": {
