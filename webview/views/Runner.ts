@@ -64,17 +64,27 @@ function renderLogs(ctx: ViewContext): void {
     const section = el("div", "logs");
     const header = el("div", "logs-header");
     header.appendChild(el("h2", "", "Last 50 log lines"));
+    const order = el(
+        "button",
+        "",
+        state.logsNewestFirst ? "Sort: newest first" : "Sort: oldest first",
+    );
+    order.type = "button";
+    order.addEventListener("click", () => {
+        state.logsNewestFirst = !state.logsNewestFirst;
+        ctx.redraw();
+    });
+    header.appendChild(order);
     const refresh = el("button", "", "Refresh logs");
     refresh.type = "button";
     refresh.addEventListener("click", () => ctx.send({ type: "runnerLogs" }));
     header.appendChild(refresh);
     section.appendChild(header);
 
-    const logs = el(
-        "pre",
-        "logs-text",
-        state.runnerLogs || "No logs loaded yet.",
-    );
+    const ordered = state.logsNewestFirst
+        ? state.runnerLogs.trimEnd().split("\n").reverse().join("\n")
+        : state.runnerLogs;
+    const logs = el("pre", "logs-text", ordered || "No logs loaded yet.");
     section.appendChild(logs);
     ctx.content.appendChild(section);
 }
